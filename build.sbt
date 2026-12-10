@@ -25,9 +25,9 @@ formattingSettings
 KufuliBuild.fixtureSettings
 
 def scala3 = "3.9.0"
-val boilerplate: ModuleID = "africa.shuwari" %% "boilerplate" % "0.16.0"
-val boilerplateEffect: ModuleID = "africa.shuwari" %% "boilerplate-effect" % "0.16.0"
-val boilerplateTestkit: ModuleID = "africa.shuwari" %% "boilerplate-testkit" % "0.16.0"
+val boilerplate: ModuleID = "africa.shuwari" %% "boilerplate" % "0.17.0"
+val boilerplateEffect: ModuleID = "africa.shuwari" %% "boilerplate-effect" % "0.17.0"
+val boilerplateTestkit: ModuleID = "africa.shuwari" %% "boilerplate-testkit" % "0.17.0"
 val jsoniter: ModuleID = "com.github.plokhotnyuk.jsoniter-scala" %% "jsoniter-scala-core" % "2.45.0"
 val bouncycastle: ModuleID = "org.bouncycastle" % "bcprov-jdk18on" % "1.87"
 val munit: ModuleID = "org.scalameta" %% "munit" % "1.3.6"
