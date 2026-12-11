@@ -1,4 +1,4 @@
-addSbtPlugin("africa.shuwari" % "sbt-snx" % "0.5.1")
+addSbtPlugin("africa.shuwari" % "sbt-snx" % "0.5.2")
 addSbtPlugin("org.scala-js" % "sbt-scalajs" % "1.23.0")
 
 addSbtPlugin("africa.shuwari" % "sbt-version" % "0.11.0")
