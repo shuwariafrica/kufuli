@@ -24,8 +24,12 @@ libraryDependencies += "africa.shuwari" %%% "kufuli" % "<version>"
 | `kufuli-password` | Argon2id password hashing in the PHC string format.                      |
 | `kufuli-x509`     | Certificate path validation and stapled-OCSP verification.               |
 | `kufuli-testkit`  | A seeded `Random` that makes kufuli's output reproducible in tests.      |
+| `kufuli-tpm`      | Keys sealed to the host's TPM 2.0, on Scala Native on Linux.             |
 
 The Scala Native artifacts link aws-lc, and `kufuli-password` libargon2, provisioned with sbt-snx.
+`kufuli-tpm` links the system's tpm2-tss 4 by soname (`libtss2-esys.so.0`, `libtss2-mu.so.0`,
+`libtss2-tctildr.so.0`), so the host needs its runtime libraries and the TCTI it opens: the device
+TCTI for `TPM.open()`.
 
 ## Sealing data at rest
 

@@ -416,12 +416,16 @@ trait HeldDecryption[E <: Throwable] extends Holder[E]:
   def publicKey: PublicKey[RSA]
   def decrypt(ciphertext: Slice[Read], scheme: OAEP): Eff[E | AuthFailed.type, Slice[Write]]
 
-object HeldSigning:
+/** On the JVM, a key store's AES key as a holder (`from`). */
+object Sealing extends SealingPlatform
+
+/** On the JVM, a key store's private key as a holder (`from`). */
+object HeldSigning extends HeldSigningPlatform:
   /** A key kufuli holds is a holder too, so a recipe written over `HeldSigning` takes either. */
   def local[A <: SignatureAlgorithm](pair: KeyPair[A])(using s: Signing[A]): HeldSigning[Nothing, A] = new HeldSigning[Nothing, A]:
     def publicKey: PublicKey[A] = pair.publicKey
     def sign(data: Slice[Read], scheme: Scheme[A]): UEff[Signature[A]] = Eff.suspend(PrivateKey.sign(pair.privateKey)(data, scheme))
-object HeldAgreement:
+object HeldAgreement extends HeldAgreementPlatform:
   def local[A <: AgreementAlgorithm](pair: KeyPair[A])(using a: Agreement[A]): HeldAgreement[Nothing, A] = new HeldAgreement[Nothing, A]:
     def publicKey: PublicKey[A] = pair.publicKey
     def agree(peer: PublicKey[A]): UEff[SharedSecret] = Eff.suspend(PrivateKey.agree(pair.privateKey)(peer))

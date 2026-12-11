@@ -289,16 +289,24 @@ private[kufuli] object jca:
   val mlkem1024: Family[MLKEM1024] = Family("ML-KEM-1024", none, DER.Alg.MLKEM1024)
   val rsa: Family[RSA] = Family("RSA", (g, bits) => g.initialize(RSAKeyGenParameterSpec(bits, RSAKeyGenParameterSpec.F4)), DER.Alg.RSA)
 
+  // A scheme's parameters are set after the key, never before: set first, they fix JCA's provider from the parameters
+  // alone (`Signature.Delegate`, JDK 25 Signature.java:1398-1409), so a key a device's provider keeps is refused. Every
+  // provider takes them after `initSign` (SunPKCS11's P11PSSSignature.java:740-763).
+  private def parameters(scheme: Scheme[?]): Option[java.security.spec.AlgorithmParameterSpec] = scheme match
+    case Scheme.RSAPSS(h) => Some(PSSParameterSpec(h.name, "MGF1", MGF1ParameterSpec(h.name), h.length, 1))
+    case _                => None
   def signing[A <: SignatureAlgorithm](configure: Scheme[A] => java.security.Signature, fieldLength: Int): Signing[A] = new Signing[A]:
     private[kufuli] def sign(key: PrivateHandle, data: Slice[Read], scheme: Scheme[A]): Array[Byte] =
       val s = configure(scheme)
       s.initSign(key)
+      parameters(scheme).foreach(p => s.setParameter(p))
       s.update(data.unsafeArray, data.unsafeOffset, data.length)
       val out = s.sign().nn
       if fieldLength > 0 then demand(DER.ecdsaDerToRaw(Slice.of(out), fieldLength)) else out
     private[kufuli] def verify(key: PublicHandle, data: Slice[Read], signature: Slice[Read], scheme: Scheme[A]): Boolean =
       val s = configure(scheme)
       s.initVerify(key)
+      parameters(scheme).foreach(p => s.setParameter(p))
       s.update(data.unsafeArray, data.unsafeOffset, data.length)
       val sig = if fieldLength > 0 then DER.ecdsaRawToDer(signature.toArray) else signature.toArray
       scala.util.Try(s.verify(sig)).getOrElse(false)
@@ -315,10 +323,7 @@ private[kufuli] object jca:
     {
       case Scheme.RSAPKCS1(h)  => named(s"${hashName(h)}withRSA")
       case Scheme.RSAPKCS1SHA1 => named("SHA1withRSA")
-      case Scheme.RSAPSS(h)    =>
-        val s = named("RSASSA-PSS")
-        s.setParameter(PSSParameterSpec(h.name, "MGF1", MGF1ParameterSpec(h.name), h.length, 1))
-        s
+      case Scheme.RSAPSS(_)    => named("RSASSA-PSS")
       case _ => throw IllegalArgumentException("not an RSA scheme") // scalafix:ok DisableSyntax.throw; unreachable: Scheme[RSA]'s arms are matched above
     },
     0

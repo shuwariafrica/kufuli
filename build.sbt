@@ -43,6 +43,9 @@ val rewrite = Tags.Tag("rewrite")
 Global / concurrentRestrictions += Tags.limit(rewrite, 1)
 
 def rewriteSettings: List[Setting[?]] = List(
+  // Uncached, as the `check` alias runs it: an incremental run can pass over a file whose fix an uncached run makes, and
+  // `format` is then not its own fixed point.
+  scalafixCaching := false,
   Compile / scalafmt := (Compile / scalafmt).tag(rewrite).value,
   Test / scalafmt := (Test / scalafmt).tag(rewrite).value,
   Compile / scalafix := (Compile / scalafix).tag(rewrite).evaluated,
@@ -192,6 +195,33 @@ val `kufuli-x509` =
         p.settings(NativePlatformPlugin.schemeSettings ++ NativePlatformPlugin.provisionAwsLc).dependsOn(kufuli.snxNative(scala3))
     )
 
+// Linux only: macOS has no TPM, and Windows reaches its TPM through TBS, which this module does not bind.
+val `kufuli-tpm` =
+  projectMatrix
+    .in(file("modules/tpm"))
+    .settings(compilerSettings)
+    .settings(rewriteSettings)
+    .settings(rewriteOwnership)
+    .settings(fileHeaderSettings)
+    .settings(publishSettings)
+    .settings(description := "A TPM 2.0 key holder for kufuli, over tpm2-tss's ESAPI")
+    .settings(libraryDependencies += boilerplateEffect)
+    .snxPlatform(
+      Seq(scala3),
+      Seq.empty[VirtualAxis],
+      (p: Project) =>
+        p.settings(
+          NativePlatformPlugin.testLinkSettings ++ NativePlatformPlugin.provisionAwsLc ++ NativePlatformPlugin.linkTss2 ++
+            NativePlatformPlugin.tpmUnitSettings ++ Seq(
+              publish / skip := Def.uncached(SNX.target.value.os != OS.Linux),
+              libraryDependencies += munit % Test,
+              libraryDependencies += `munit-cats-effect` % Test,
+              testFrameworks += new TestFramework("munit.Framework"),
+              Test / test := (Test / testOnly).toTask(" *").value
+            )
+        ).dependsOn(kufuli.snxNative(scala3), `kufuli-effect`.snxNative(scala3))
+    )
+
 val `kufuli-testkit` =
   projectMatrix
     .in(file("modules/testkit"))
@@ -235,6 +265,12 @@ val `kufuli-tests` =
       (p: Project) =>
         p.enablePlugins(WycheproofPlugin)
           .settings(wycheproofSettings ++ corpusSettings)
+          // The key-store holder cases raise SunPKCS11's own exception, from a package the JDK does not export, so the
+          // row runs in a JVM of its own that exports it.
+          .settings(
+            Test / fork := true,
+            Test / javaOptions += "--add-exports=jdk.crypto.cryptoki/sun.security.pkcs11.wrapper=ALL-UNNAMED"
+          )
           .dependsOn(
             kufuli.jvm(scala3),
             `kufuli-effect`.jvm(scala3),
@@ -307,7 +343,7 @@ val `kufuli-native` =
     .snxPlatform(Seq(scala3))
     .defaultAxes(SNX.axis, VirtualAxis.scalaABIVersion(scala3))
     .settings(publish / skip := true)
-    .aggregate(kufuli, `kufuli-effect`, `kufuli-jose`, `kufuli-password`, `kufuli-x509`, `kufuli-testkit`, `kufuli-tests`)
+    .aggregate(kufuli, `kufuli-effect`, `kufuli-jose`, `kufuli-password`, `kufuli-x509`, `kufuli-testkit`, `kufuli-tpm`, `kufuli-tests`)
 
 def jsSettings: List[Setting[?]] = List(
   scalaJSLinkerConfig ~= { _.withModuleKind(ModuleKind.ESModule) },

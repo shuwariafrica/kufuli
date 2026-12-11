@@ -1,4 +1,5 @@
 .*
+!.editorconfig
 !.github/
 !.gitattributes
 !.gitignore
@@ -6,6 +7,7 @@
 !.sbtopts
 !.scalafix.conf
 !.scalafmt.conf
+!.shellcheckrc
 
 dist/
 node_modules/

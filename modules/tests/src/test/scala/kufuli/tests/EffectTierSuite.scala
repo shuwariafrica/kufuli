@@ -213,6 +213,18 @@ class EffectTierSuite extends munit.CatsEffectSuite:
     }
   }
 
+  test("RSA generation's effect form runs on the blocking pool where the platform has one") {
+    TestPlatform.blockingPool.fold(IO.unit) { onBlockingPool =>
+      val seen = AtomicReference[String]("")
+      given Keys[RSA] = Probe.recordingRsaKeys(seen)
+      (IO.cede *> IO.delay(Thread.currentThread().getName)).flatMap { before =>
+        RSA.generate(RSA.bits(2048)).absolve.map { _ =>
+          assert(onBlockingPool(seen.get) && seen.get != before, s"generated on ${seen.get}, after $before")
+        }
+      }
+    }
+  }
+
   test("a streamed digest equals the one-shot digest and reports the running byte count after each chunk") {
     val chunks = scala.collection.mutable.Queue(bytes("a" * 10), bytes("b" * 10), bytes("c" * 23))
     val seen = scala.collection.mutable.ArrayBuffer.empty[Long]

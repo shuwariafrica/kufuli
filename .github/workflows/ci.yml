@@ -21,6 +21,8 @@ concurrency:
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   JDK_CURRENT: 25
+  # Every row builds as the release does: the build reads this into its `optimisation` setting.
+  KUFULI_RELEASE_GATE: "true"
   SBT_OPTS: >-
     -Xmx10G
     -Xms6G
@@ -188,6 +190,23 @@ jobs:
             exit 1
           fi
           echo "OK: aws-lc dialect symbols and libargon2 are linked into $bin"
+          # The vendored archives stay out of the dynamic symbols, where a system library's calls to its own
+          # libcrypto would bind to them.
+          dynamic=$(nm -D --defined-only "${bin}")
+          # None is found on a correct link.
+          exported=$(grep -E ' (EVP_|HKDF_|argon2)' <<<"${dynamic}" || true)
+          if [[ -n "${exported}" ]]; then
+            first=$(head -3 <<<"${exported}")
+            printf '::error::%s exports vendored symbols: %s\n' "${bin}" "${first//$'\n'/ }"
+            exit 1
+          fi
+          printf 'OK: no vendored symbol is exported from %s\n' "${bin}"
+
+      - name: Execute TPM Unit
+        # kufuli-tpm links tpm2-tss by soname, which a static link cannot take.
+        if: matrix.link == 'dynamic'
+        shell: bash
+        run: ./project/scripts/tpm/in-container.sh
 
       - name: Package Artefacts
         if: matrix.link == 'dynamic'
@@ -356,6 +375,15 @@ jobs:
         continue-on-error: true
         run: sbt --server headerCheckAll
 
+      - name: Set up ShellCheck and shfmt
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends shellcheck shfmt
+
+      - name: Verify Shell Scripts
+        id: scripts
+        continue-on-error: true
+        shell: bash
+        run: ./project/scripts/lint-scripts.sh
+
       - name: Check for failures
         if: always()
         run: |
@@ -363,6 +391,7 @@ jobs:
           [[ "${{ steps.scalafmt.outcome }}" == "failure" ]] && failed="$failed scalafmtCheckAll"
           [[ "${{ steps.scalafix.outcome }}" == "failure" ]] && failed="$failed scalafixAll"
           [[ "${{ steps.headers.outcome }}" == "failure" ]] && failed="$failed headerCheckAll"
+          [[ "${{ steps.scripts.outcome }}" == "failure" ]] && failed="$failed lint-scripts.sh"
           if [[ -n "$failed" ]]; then
             echo "::error::Static analysis checks failed:$failed"
             exit 1

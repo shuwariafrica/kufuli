@@ -8,6 +8,8 @@
 - Node.js 24.7 or newer for the Scala.js rows. 24.7 is the floor for `crypto.argon2`.
 - clang, CMake and make for the Scala Native row. sbt-snx fetches aws-lc and libargon2 from git at
   pinned commits and builds them locally; neither is vendored into the tree.
+- ShellCheck and shfmt, to check a change to the shell scripts under `project/scripts`.
+- On Linux, for the TPM unit: swtpm, Python 3, and tpm2-tss 4's runtime libraries with its swtpm TCTI.
 - On Windows the Native row additionally needs the MSVC toolchain on PATH through `vcvarsall.bat`,
   Ninja, and NASM on x86_64. sbt-snx never passes `-DCMAKE_C_COMPILER`, so the compiler it discovers
   on PATH must itself be the MSVC one.
@@ -29,9 +31,9 @@ build step reads it, so it does not need initialising to build or test.
 sbt suites
 ```
 
-One command, every suite, every row. Do not reach for `sbt test`: sbt resolves it through
-`testQuick`, which skips suites whose inputs have not changed and reports `Total 0` on a working
-tree.
+One command, every suite, every row, but for the TPM unit below. Do not reach for `sbt test`:
+sbt resolves it through `testQuick`, which skips suites whose inputs have not changed and reports
+`Total 0` on a working tree.
 
 Test sources are split by the rows that can run them:
 
@@ -46,6 +48,19 @@ Test sources are split by the rows that can run them:
 `scala-node-native` holds the cases for what Node and aws-lc both serve and the JDK does not: a public
 key derived from its private key, secp256k1, and AES-256-GCM-SIV.
 
+### The TPM unit
+
+`kufuli-tpm`'s suite runs against two swtpm simulators, one behind a proxy that records what crosses
+the TPM's interface, and needs the script that stands them up:
+
+```
+project/scripts/tpm/run.sh
+```
+
+With `KUFULI_RELEASE_GATE=true` it links as the release gate does. The simulators take ports 23211
+to 23222, which `TPM_PORT_BASE` moves; where `/dev/tpmrm0` is not open to you, a decoy simulator
+takes tpm2-tss's default port, 2321.
+
 ## Gates
 
 ```
@@ -56,6 +71,12 @@ sbt format
 headerCreateAll`). `check` is the read-only form CI runs, and additionally executes the
 capture-checking fixtures. Main and test sources compile under the same regime: `-Werror`,
 `-Yexplicit-nulls`, `-Wunused:all`.
+
+```
+project/scripts/lint-scripts.sh
+```
+
+runs ShellCheck and shfmt over the shell scripts, configured by `.shellcheckrc` and `.editorconfig`.
 
 ### The release gate
 
@@ -76,8 +97,7 @@ know before running it:
 - On Linux the gate links with `lld`, because GNU `ld` performs LTO only through `LLVMgold.so`,
   which ships apart from clang and is absent on an ordinary LLVM install.
 
-No release is cut on a verdict from `sbt suites` alone; CI runs the release form on the publish
-path.
+No release is cut on a verdict from `sbt suites` alone; CI runs the release form on every row.
 
 ## Vendor submodules
 

@@ -70,6 +70,18 @@ object Probe:
     end new
   end recordingKdf
 
+  // The platform's RSA keys, recording the thread generation runs on.
+  def recordingRsaKeys(seen: AtomicReference[String]): Keys[RSA] =
+    val k = summon[Keys[RSA]]
+    new RecordingKeys(k):
+      private[kufuli] def generate(bits: Int): (PublicHandle, PrivateHandle) =
+        seen.set(Thread.currentThread().getName)
+        k.generate(bits)
+      private[kufuli] def publicOf(spki: Slice[Read]): Either[Refused.type, PublicHandle] = k.publicOf(spki)
+      private[kufuli] def privateOf(pkcs8: Slice[Read]): Either[Refused.type, PrivateHandle] = k.privateOf(pkcs8)
+      private[kufuli] def spki(key: PublicHandle): Array[Byte] = k.spki(key)
+      private[kufuli] def pkcs8(key: PrivateHandle): Option[Array[Byte]] = k.pkcs8(key)
+
   /** Every family kufuli knows, walked whole: for each `DER.Alg` the platform catalogs, a generated
     * key's SPKI and PKCS#8 name its family, the public door gives back that family's arm (a KEM key
     * has none and is `Unsupported`), and the private door makes the key again. Gives (family,
