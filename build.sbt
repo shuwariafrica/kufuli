@@ -33,7 +33,7 @@ val worldVersion = "0.2.0-alpha.1"
 val worldCore: ModuleID = "africa.shuwari" %% "world-core" % worldVersion
 val worldQuantity: ModuleID = "africa.shuwari" %% "world-quantity" % worldVersion
 val bouncycastle: ModuleID = "org.bouncycastle" % "bcprov-jdk18on" % "1.87"
-val munit: ModuleID = "org.scalameta" %% "munit" % "1.3.6"
+val munit: ModuleID = "org.scalameta" %% "munit" % "1.3.7"
 val `munit-cats-effect`: ModuleID = "org.typelevel" %% "munit-cats-effect" % "2.2.1"
 
 // Every matrix row presents the same source files to its own copy of the rewriting tasks;
